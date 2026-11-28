@@ -6,6 +6,7 @@ import httpx
 import pytest
 import respx
 
+from sci_verifier_mcp import server
 from sci_verifier_mcp.core.schemas import VerificationStatus
 from sci_verifier_mcp.core.security import ExecutionTimeoutError, run_with_timeout
 from sci_verifier_mcp.literature.clients import LiteratureClient
@@ -15,7 +16,7 @@ from sci_verifier_mcp.materials.stability import check_elastic_and_phonon_stabil
 from sci_verifier_mcp.materials.structure import validate_crystal_structure
 from sci_verifier_mcp.proofs.lean_runner import _extract_goal_states, verify_lean4_proof
 from sci_verifier_mcp.proofs.premise_search import search_lean_premises_async
-from sci_verifier_mcp.server import mcp
+from sci_verifier_mcp.server import _build_transport_security, mcp
 
 SAMPLE_POSCAR_SI = """Silicon Diamond
 1.0
@@ -222,3 +223,131 @@ def test_streamable_http_app_builds():
         body = resp.json()
         assert body["id"] == 1
         assert "result" in body
+
+
+def _initialize_payload() -> dict:
+    return {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2024-11-05",
+            "capabilities": {},
+            "clientInfo": {"name": "http-test", "version": "1.0.0"},
+        },
+    }
+
+
+def test_build_transport_security_modes():
+    assert _build_transport_security("127.0.0.1", "") is None
+    assert _build_transport_security("127.0.0.1", "  ,  ") is None
+    assert _build_transport_security("127.0.0.1", None) is None
+
+    wildcard = _build_transport_security("127.0.0.1", "*")
+    assert wildcard is not None
+    assert wildcard.enable_dns_rebinding_protection is False
+
+    pinned = _build_transport_security("127.0.0.1", "demo.trycloudflare.com, localhost:*, demo.trycloudflare.com")
+    assert pinned is not None
+    assert pinned.enable_dns_rebinding_protection is True
+    assert pinned.allowed_hosts == ["127.0.0.1:*", "localhost:*", "demo.trycloudflare.com"]
+    assert pinned.allowed_origins == ["*"]
+
+
+def test_streamable_http_allowed_hosts_and_rejection():
+    from starlette.testclient import TestClient
+
+    ts = _build_transport_security("127.0.0.1", "demo.trycloudflare.com")
+    app = mcp.streamable_http_app(json_response=True, transport_security=ts)
+    headers_base = {
+        "Accept": "application/json, text/event-stream",
+        "Content-Type": "application/json",
+    }
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
+        allowed_resp = client.post(
+            "/mcp",
+            headers={**headers_base, "Host": "demo.trycloudflare.com"},
+            json=_initialize_payload(),
+        )
+        assert allowed_resp.status_code == 200
+        body = allowed_resp.json()
+        assert body["id"] == 1
+        assert "result" in body
+
+        rejected_resp = client.post(
+            "/mcp",
+            headers={**headers_base, "Host": "evil.example.com"},
+            json=_initialize_payload(),
+        )
+        assert rejected_resp.status_code == 421
+
+
+def test_streamable_http_stateless_mode():
+    from starlette.testclient import TestClient
+
+    ts = _build_transport_security("127.0.0.1", "*")
+    app = mcp.streamable_http_app(json_response=True, stateless_http=True, transport_security=ts)
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
+        resp = client.post(
+            "/mcp",
+            headers={
+                "Host": "tunnel-stateless.trycloudflare.com",
+                "Accept": "application/json, text/event-stream",
+                "Content-Type": "application/json",
+            },
+            json=_initialize_payload(),
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["id"] == 1
+        assert "result" in body
+
+
+def test_server_main_env_allowed_hosts_and_stateless(monkeypatch):
+    captured: dict = {}
+
+    def fake_run(transport: str = "stdio", **kwargs):
+        captured["transport"] = transport
+        captured.update(kwargs)
+
+    monkeypatch.setenv("SCI_VERIFIER_ALLOWED_HOSTS", "env.trycloudflare.com")
+    monkeypatch.setattr(mcp, "run", fake_run)
+
+    server.main(["--transport", "streamable-http", "--stateless"])
+    assert captured["transport"] == "streamable-http"
+    assert captured["stateless_http"] is True
+    assert captured["transport_security"].enable_dns_rebinding_protection is True
+    assert "env.trycloudflare.com" in captured["transport_security"].allowed_hosts
+
+    captured.clear()
+    server.main(["--transport", "streamable-http", "--allowed-hosts", "*"])
+    assert captured["stateless_http"] is False
+    assert captured["transport_security"].enable_dns_rebinding_protection is False
+
+
+def test_server_main_mcp_v1_run_fallback(monkeypatch):
+    class LegacySettings:
+        def __init__(self):
+            self.host = "127.0.0.1"
+            self.port = 8000
+            self.stateless_http = False
+            self.transport_security = None
+
+    class LegacyMCP:
+        def __init__(self):
+            self.settings = LegacySettings()
+            self.called_with = None
+
+        def run(self, transport: str = "stdio"):
+            self.called_with = transport
+
+    legacy = LegacyMCP()
+    monkeypatch.setattr(server, "mcp", legacy)
+
+    server.main(["--transport", "streamable-http", "--host", "0.0.0.0", "--port", "9000", "--stateless", "--allowed-hosts", "*"])
+    assert legacy.called_with == "streamable-http"
+    assert legacy.settings.host == "0.0.0.0"
+    assert legacy.settings.port == 9000
+    assert legacy.settings.stateless_http is True
+    assert legacy.settings.transport_security is not None
+    assert legacy.settings.transport_security.enable_dns_rebinding_protection is False

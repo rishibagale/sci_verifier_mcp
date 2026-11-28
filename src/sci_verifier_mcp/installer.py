@@ -93,6 +93,18 @@ def get_client_config_paths() -> dict[str, list[Path]]:
         "continue": [
             home / ".continue" / "config.json",
         ],
+        "gemini": [
+            home / ".gemini" / "settings.json",
+        ],
+        "antigravity": [
+            home / ".gemini" / "antigravity" / "mcp_config.json",
+        ],
+        "vscode": [
+            appdata / "Code" / "User" / "mcp.json",
+            home / "Library" / "Application Support" / "Code" / "User" / "mcp.json",
+            home / ".config" / "Code" / "User" / "mcp.json",
+            get_repo_root() / ".vscode" / "mcp.json",
+        ],
     }
 
 
@@ -134,7 +146,43 @@ def generate_snippet_for_client(client_name: str, mode: str = "local") -> dict[s
             },
         }
 
-    # Standard MCP server dictionary (Cursor, Windsurf, OpenCode, Claude Desktop)
+    elif cname == "vscode":
+        return {
+            "type": "stdio",
+            "command": cmd,
+            "args": args,
+            "env": {
+                "MP_API_KEY": os.getenv("MP_API_KEY", ""),
+                "CROSSREF_MAILTO": os.getenv("CROSSREF_MAILTO", "sci-verifier@example.com"),
+            },
+        }
+
+    elif cname == "chatgpt":
+        http_args = [
+            *args,
+            "--transport",
+            "streamable-http",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8000",
+            "--allowed-hosts",
+            "*",
+        ]
+        return {
+            "transport": "streamable-http",
+            "command": cmd,
+            "args": http_args,
+            "endpoint_path": "/mcp",
+            "tunnel_command": "cloudflared tunnel --url http://127.0.0.1:8000",
+            "instructions": [
+                "1. Start SciVerifier over Streamable HTTP using the command and args above (replace '*' in --allowed-hosts with your exact tunnel hostname for strict Host pinning).",
+                "2. Expose local port 8000 over HTTPS using the tunnel_command (e.g. cloudflared or ngrok).",
+                "3. In ChatGPT Desktop/Web, enable Developer Mode under Settings -> Connectors/Apps -> Advanced, and add a custom MCP connector pointing to https://<tunnel-url>/mcp.",
+            ],
+        }
+
+    # Standard MCP server dictionary (Cursor, Windsurf, OpenCode, Claude Desktop, Gemini CLI, Antigravity)
     return {
         "command": cmd,
         "args": args,
@@ -148,6 +196,13 @@ def generate_snippet_for_client(client_name: str, mode: str = "local") -> dict[s
 def merge_config_into_file(file_path: Path, client_name: str, mode: str = "local") -> tuple[bool, str]:
     """Safely merge SciVerifier into an existing or new client JSON configuration file."""
     cname = client_name.lower()
+    if cname == "chatgpt":
+        return (
+            False,
+            "ChatGPT uses a remote Streamable HTTP connector rather than a local config file; "
+            "run with '--target chatgpt --print' for setup details.",
+        )
+
     snippet = generate_snippet_for_client(cname, mode=mode)
 
     existing_data: dict[str, Any] = {}
@@ -165,10 +220,15 @@ def merge_config_into_file(file_path: Path, client_name: str, mode: str = "local
             shutil.copy2(file_path, backup_path)
 
     # Merge based on schema
-    if cname in ("cline", "roo", "cursor", "windsurf", "claude"):
+    if cname in ("cline", "roo", "cursor", "windsurf", "claude", "gemini", "antigravity"):
         if "mcpServers" not in existing_data or not isinstance(existing_data["mcpServers"], dict):
             existing_data["mcpServers"] = {}
         existing_data["mcpServers"]["sci-verifier"] = snippet
+
+    elif cname == "vscode":
+        if "servers" not in existing_data or not isinstance(existing_data["servers"], dict):
+            existing_data["servers"] = {}
+        existing_data["servers"]["sci-verifier"] = snippet
 
     elif cname == "opencode":
         if "mcp" in existing_data and isinstance(existing_data["mcp"], dict):
@@ -236,26 +296,43 @@ def run_installer_cli(args: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--target",
-        choices=["cline", "roo", "cursor", "windsurf", "opencode", "claude", "zed", "continue"],
-        help="Configure a specific agent or IDE."
+        choices=[
+            "cline",
+            "roo",
+            "cursor",
+            "windsurf",
+            "opencode",
+            "claude",
+            "zed",
+            "continue",
+            "gemini",
+            "antigravity",
+            "vscode",
+            "chatgpt",
+        ],
+        help="Configure a specific agent or IDE.",
     )
     parser.add_argument(
         "--mode",
         choices=["local", "uvx"],
         default="local",
-        help="Command execution mode: 'local' (virtualenv/uv run) or 'uvx' (remote zero-install)."
+        help="Command execution mode: 'local' (virtualenv/uv run) or 'uvx' (remote zero-install).",
     )
     parser.add_argument(
         "--print",
         dest="print_only",
         action="store_true",
-        help="Print the JSON configuration snippet to stdout without writing files."
+        help="Print the JSON configuration snippet to stdout without writing files.",
     )
 
     parsed = parser.parse_args(args)
 
     if parsed.print_only:
-        targets = [parsed.target] if parsed.target else ["cline", "cursor", "opencode", "claude", "zed"]
+        targets = (
+            [parsed.target]
+            if parsed.target
+            else ["cline", "cursor", "opencode", "claude", "gemini", "antigravity", "vscode", "zed", "chatgpt"]
+        )
         output = {}
         for t in targets:
             output[t] = generate_snippet_for_client(t, mode=parsed.mode)
@@ -263,6 +340,10 @@ def run_installer_cli(args: list[str] | None = None) -> int:
         return 0
 
     if parsed.target:
+        if parsed.target == "chatgpt":
+            print(json.dumps({"chatgpt": generate_snippet_for_client("chatgpt", mode=parsed.mode)}, indent=2))
+            return 0
+
         # Install to target client
         paths_map = get_client_config_paths()
         target_paths = paths_map.get(parsed.target, [])
@@ -279,7 +360,7 @@ def run_installer_cli(args: list[str] | None = None) -> int:
         detected = detect_installed_clients()
         if not detected:
             print("No external client installations detected. Printing standard configuration snippets:")
-            targets = ["cline", "cursor", "opencode", "claude", "zed"]
+            targets = ["cline", "cursor", "opencode", "claude", "gemini", "antigravity", "vscode", "zed", "chatgpt"]
             output = {t: generate_snippet_for_client(t, mode=parsed.mode) for t in targets}
             print(json.dumps(output, indent=2))
             return 0

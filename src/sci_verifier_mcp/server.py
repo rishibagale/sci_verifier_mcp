@@ -1,6 +1,8 @@
 """FastMCP server entrypoint registering all 21 scientific verification tools, prompts, and transports."""
 
 import argparse
+import inspect
+import os
 import sys
 from typing import Any
 
@@ -8,6 +10,11 @@ try:
     from mcp.server.fastmcp import FastMCP  # type: ignore[attr-defined]
 except (ImportError, ModuleNotFoundError):
     from mcp.server.mcpserver import MCPServer as FastMCP  # type: ignore[no-redef]
+
+try:
+    from mcp.server.transport_security import TransportSecuritySettings
+except (ImportError, ModuleNotFoundError):
+    TransportSecuritySettings = None  # type: ignore[assignment,misc]
 
 from sci_verifier_mcp.core.ledger import audit_ledger
 from sci_verifier_mcp.core.ledger import export_audit_certificate as _export_cert
@@ -367,6 +374,69 @@ Follow this strict verification procedure using the available SciVerifier MCP to
 """
 
 
+def _build_transport_security(host: str, allowed_hosts_raw: str | None) -> Any:
+    """Build TransportSecuritySettings for tunneled Streamable HTTP deployments."""
+    _ = host
+    if TransportSecuritySettings is None:
+        return None
+    raw = (allowed_hosts_raw or "").strip()
+    if not raw:
+        return None
+    hosts = [item.strip() for item in raw.split(",") if item.strip()]
+    if not hosts:
+        return None
+    if "*" in hosts:
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    merged_hosts = list(dict.fromkeys(["127.0.0.1:*", "localhost:*", *hosts]))
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=merged_hosts,
+        allowed_origins=["*"],
+    )
+
+
+def _run_streamable_http(
+    host: str,
+    port: int,
+    stateless_http: bool,
+    transport_security: Any,
+) -> None:
+    """Invoke mcp.run for streamable-http with mcp v1/v2 parameter compatibility."""
+    candidate_kwargs: dict[str, Any] = {
+        "host": host,
+        "port": port,
+        "stateless_http": stateless_http,
+    }
+    if transport_security is not None:
+        candidate_kwargs["transport_security"] = transport_security
+
+    run_sig = inspect.signature(mcp.run)
+    has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in run_sig.parameters.values())
+    accepted_params: set[str] | None
+    if has_var_kw:
+        run_async = getattr(mcp, "run_streamable_http_async", None)
+        if callable(run_async):
+            async_sig = inspect.signature(run_async)
+            if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in async_sig.parameters.values()):
+                accepted_params = None
+            else:
+                accepted_params = set(async_sig.parameters.keys())
+        else:
+            accepted_params = None
+    else:
+        accepted_params = set(run_sig.parameters.keys())
+
+    run_kwargs: dict[str, Any] = {}
+    settings = getattr(mcp, "settings", None)
+    for key, value in candidate_kwargs.items():
+        if accepted_params is None or key in accepted_params:
+            run_kwargs[key] = value
+        elif settings is not None and hasattr(settings, key):
+            setattr(settings, key, value)
+
+    mcp.run(transport="streamable-http", **run_kwargs)
+
+
 def main(argv: list[str] | None = None) -> None:
     """Run FastMCP server over stdio or Streamable HTTP, or invoke installer/config CLI."""
     args_list = list(sys.argv[1:] if argv is None else argv)
@@ -400,10 +470,34 @@ def main(argv: list[str] | None = None) -> None:
         default=8000,
         help="Bind port for streamable-http transport (default: 8000).",
     )
+    parser.add_argument(
+        "--allowed-hosts",
+        default=None,
+        help=(
+            "Comma-separated Host headers allowed for streamable-http "
+            "(defaults to env SCI_VERIFIER_ALLOWED_HOSTS; use '*' to disable DNS rebinding protection)."
+        ),
+    )
+    parser.add_argument(
+        "--stateless",
+        action="store_true",
+        help="Enable stateless HTTP mode (stateless_http=True) for streamable-http transport.",
+    )
     parsed = parser.parse_args(args_list)
 
     if parsed.transport == "streamable-http":
-        mcp.run(transport="streamable-http", host=parsed.host, port=parsed.port)
+        allowed_hosts_raw = (
+            parsed.allowed_hosts
+            if parsed.allowed_hosts is not None
+            else os.getenv("SCI_VERIFIER_ALLOWED_HOSTS", "")
+        )
+        transport_security = _build_transport_security(parsed.host, allowed_hosts_raw)
+        _run_streamable_http(
+            host=parsed.host,
+            port=parsed.port,
+            stateless_http=parsed.stateless,
+            transport_security=transport_security,
+        )
     else:
         mcp.run(transport="stdio")
 

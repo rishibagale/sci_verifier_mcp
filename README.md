@@ -30,6 +30,8 @@ A modular Model Context Protocol (MCP) server for mathematicians, theoretical ph
 
 ## Installation & Setup
 
+> **Complete Setup, Dependency Matrix & AI Agent Prompt:** See **[SETUP_AND_AGENT_PROMPT.md](SETUP_AND_AGENT_PROMPT.md)** for the full Python/system requirements matrix, optional scientific engines (Lean 4, Cadabra2, MLIPs), a copy-paste setup prompt for AI coding agents, and step-by-step connection guides for **Claude Desktop**, **Gemini CLI / Antigravity**, **ChatGPT Desktop** (via Streamable HTTP + tunnel), **VS Code**, **Cursor**, **Windsurf**, **Cline**, **OpenCode**, and **Zed**.
+
 ### Requirements
 - Python 3.11+
 - [`uv`](https://github.com/astral-sh/uv) (recommended) or `pip`
@@ -37,12 +39,14 @@ A modular Model Context Protocol (MCP) server for mathematicians, theoretical ph
 ### Install with uv
 ```bash
 # Clone the repository
-git clone <repo-url>
-cd sci-verifier-mcp
+git clone https://github.com/rishibagale/sci_verifier_mcp.git
+cd sci_verifier_mcp
 
 # Create virtual environment and install in editable mode
 uv venv .venv
 uv pip install -e ".[dev]"
+# On Windows inside OneDrive-synced folders, pass --link-mode=copy:
+# uv pip install --link-mode=copy -e ".[dev]"
 ```
 
 ---
@@ -63,17 +67,27 @@ All API keys are optional. When unset, corresponding online tools gracefully deg
 
 ## Universal Client & Agent Configurations
 
-You can configure SciVerifier for any AI coding assistant automatically or by copying the client configuration snippets below.
+You can configure SciVerifier for desktop apps, CLI agents, and IDEs automatically or by copying the client configuration snippets below (see [SETUP_AND_AGENT_PROMPT.md](SETUP_AND_AGENT_PROMPT.md) for OS-specific paths for every client):
+
+- **Desktop & CLI Apps**: **Claude Desktop**, **Gemini CLI**, **Antigravity Desktop**, **ChatGPT Desktop / Web** (Streamable HTTP connector via `--target chatgpt --print`)
+- **IDEs & Coding Agents**: **VS Code (Copilot MCP)**, **Cursor**, **Windsurf**, **Cline**, **Roo Code**, **OpenCode**, **Zed**, **Continue.dev**
 
 ### Automatic One-Command Setup
-Automatically detect all installed coding agents on your machine and merge SciVerifier into their active configurations:
+Automatically detect all installed coding agents on your machine and merge SciVerifier into their active configurations (creating `.bak` backups and preserving existing servers):
 
 ```bash
-# Auto-detect and configure all installed agents (Cline, OpenCode, Cursor, Windsurf, Zed, Claude)
+# Auto-detect and configure all installed agents
+# (Claude Desktop, Gemini CLI, Antigravity, VS Code, Cursor, Windsurf, Cline, Roo Code, OpenCode, Zed, Continue.dev)
 sci-verifier-config --all
 
-# Or print configuration for a specific target without modifying files
+# Configure a specific client
+sci-verifier-config --target gemini
+sci-verifier-config --target antigravity
+sci-verifier-config --target vscode
+
+# Print configuration (or ChatGPT HTTP connector setup) without modifying files
 sci-verifier-config --target cline --print
+sci-verifier-config --target chatgpt --print
 ```
 
 ---
@@ -244,12 +258,16 @@ langchain_tools = get_langchain_tools()
 
 ### Transports (`stdio` & Streamable HTTP)
 ```bash
-# Default stdio transport (for Claude Desktop, Cline, Cursor, OpenCode)
+# Default stdio transport (for Claude Desktop, Gemini CLI, Antigravity, VS Code, Cline, Cursor, OpenCode)
 uv run sci-verifier-mcp
 
-# Streamable HTTP transport
+# Local Streamable HTTP transport
 uv run sci-verifier-mcp --transport streamable-http --host 127.0.0.1 --port 8000
+
+# Streamable HTTP behind an HTTPS tunnel (e.g. cloudflared/ngrok for ChatGPT Desktop)
+uv run sci-verifier-mcp --transport streamable-http --port 8000 --allowed-hosts "*" --stateless
 ```
+See [SETUP_AND_AGENT_PROMPT.md § 3.3](SETUP_AND_AGENT_PROMPT.md#33-chatgpt-desktop--web-developer-mode--streamable-http-tunnel) for strict tunnel hostname pinning (`--allowed-hosts "your-subdomain.trycloudflare.com"`) and `cloudflared` setup.
 
 ### Automated Tests & Quality Checks
 ```bash

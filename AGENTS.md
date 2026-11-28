@@ -15,3 +15,13 @@ This repository provides the `sci-verifier` MCP server (21 tools) for formal and
 5. **Literature Integrity & Provenance**:
    - Verify DOIs/arXiv IDs and retraction status with `verify_citation`, check claim-to-abstract alignment with `verify_claim_against_paper`, and track new preprints via `track_recent_discoveries`.
    - Export reproducible verification trails via `export_audit_certificate`.
+
+## Engineering, CI & Environment Guardrails
+1. **Optional-Dependency & Python 3.12+ Type Safety**:
+   - Narrow `ase.io.read(...)` return values with `isinstance(..., list)` (`ase` types it as `Atoms | list[Atoms]`, hidden locally when `ase` is absent under `ignore_missing_imports = true`).
+   - Do not reassign a variable from 1D to 2D `np.ndarray` (`numpy>=2.5` on Python `3.12+` enforces shape generics in `mypy`).
+2. **MCP v2 Streamable HTTP (`mcp>=2.0`)**:
+   - `MCPServer.streamable_http_app` enforces `TransportSecurityMiddleware` (`127.0.0.1`/`localhost` `Host` header). Starlette `TestClient` tests must pass `base_url="http://127.0.0.1:8000"` (`Host: 127.0.0.1:8000`) to avoid HTTP `421`.
+3. **Windows / PowerShell 5.1 & OneDrive**:
+   - Chain PowerShell commands with `; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };` (not `&&`).
+   - Pass `--link-mode=copy` to `uv pip install` when operating inside OneDrive-synced paths to avoid `os error 396` hardlink failures.
