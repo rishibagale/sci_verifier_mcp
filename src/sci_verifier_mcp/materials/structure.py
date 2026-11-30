@@ -2,7 +2,7 @@
 
 import math
 from io import StringIO
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
@@ -300,7 +300,8 @@ def validate_crystal_structure(
         from pymatgen.core import Structure
         from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 
-        struct = Structure.from_str(clean_text, fmt=fmt)
+        pmg_fmt: Literal["cif", "poscar"] = "poscar" if fmt in ("poscar", "contcar", "vasp") else "cif"
+        struct = Structure.from_str(clean_text, fmt=pmg_fmt)
         lattice_matrix = np.array(struct.lattice.matrix, dtype=float)
         coords_cart = np.array(struct.cart_coords, dtype=float)
         coords_frac = np.array(struct.frac_coords, dtype=float)

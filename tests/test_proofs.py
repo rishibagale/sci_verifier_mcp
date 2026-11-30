@@ -43,3 +43,9 @@ def test_cadabra_unavailable_fallback():
     if res.status == VerificationStatus.UNAVAILABLE:
         assert "Cadabra2" in res.summary
         assert "https://cadabra.science" in res.details["help"]
+
+
+def test_sympy_tensor_fallback_antisymmetric_cancellation():
+    res = simplify_tensor_expr("F_{a b} + F_{b a}", rules=["antisymmetric: F"])
+    assert res.status == VerificationStatus.VERIFIED
+    assert res.details["simplified_expression"] == "0"

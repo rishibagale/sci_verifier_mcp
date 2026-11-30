@@ -9,7 +9,8 @@ from sci_verifier_mcp.equations.differential import verify_ode_pde_solution
 from sci_verifier_mcp.equations.dimensional import check_dimensional_analysis
 from sci_verifier_mcp.equations.equivalence import check_equation_equivalence
 from sci_verifier_mcp.equations.invariants import verify_simulation_invariants
-from sci_verifier_mcp.equations.smt import check_smt_claim
+from sci_verifier_mcp.equations.smt import check_smt_claim, solve_smt_constraints
+from sci_verifier_mcp.equations.solver import solve_symbolic_math
 from sci_verifier_mcp.literature.bibliography_auditor import audit_bibliography
 from sci_verifier_mcp.literature.citation_verifier import verify_citation
 from sci_verifier_mcp.literature.claim_alignment import verify_claim_against_paper
@@ -27,11 +28,13 @@ from sci_verifier_mcp.proofs.tensor_simplifier import simplify_tensor_expr
 
 
 def get_all_tools() -> dict[str, Callable[..., dict[str, Any]]]:
-    """Return dictionary of all 21 verification tools returning standardized dict responses."""
+    """Return dictionary of all 23 verification and solver tools returning standardized dict responses."""
     return {
         "check_equation_equivalence": lambda **kwargs: check_equation_equivalence(**kwargs).to_dict(),
         "check_dimensional_analysis": lambda **kwargs: check_dimensional_analysis(**kwargs).to_dict(),
         "check_smt_claim": lambda **kwargs: check_smt_claim(**kwargs).to_dict(),
+        "solve_smt_constraints": lambda **kwargs: solve_smt_constraints(**kwargs).to_dict(),
+        "solve_symbolic_math": lambda **kwargs: solve_symbolic_math(**kwargs).to_dict(),
         "verify_ode_pde_solution": lambda **kwargs: verify_ode_pde_solution(**kwargs).to_dict(),
         "check_limiting_cases": lambda **kwargs: check_limiting_cases(**kwargs).to_dict(),
         "verify_simulation_invariants": lambda **kwargs: verify_simulation_invariants(**kwargs).to_dict(),

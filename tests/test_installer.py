@@ -78,7 +78,7 @@ def test_merge_config_zed_format(tmp_path: Path):
 
 def test_frameworks_tool_export():
     tool_map = get_all_tools()
-    assert len(tool_map) == 21
+    assert len(tool_map) == 23
     assert "check_equation_equivalence" in tool_map
     assert "verify_ode_pde_solution" in tool_map
     assert "search_lean_premises" in tool_map

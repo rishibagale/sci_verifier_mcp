@@ -1,4 +1,4 @@
-"""FastMCP server entrypoint registering all 21 scientific verification tools, prompts, and transports."""
+"""FastMCP server entrypoint registering all 23 scientific verification and solver tools, prompts, and transports."""
 
 import argparse
 import inspect
@@ -24,6 +24,8 @@ from sci_verifier_mcp.equations.dimensional import check_dimensional_analysis as
 from sci_verifier_mcp.equations.equivalence import check_equation_equivalence as _eq_equiv
 from sci_verifier_mcp.equations.invariants import verify_simulation_invariants as _sim_invariants
 from sci_verifier_mcp.equations.smt import check_smt_claim as _smt_claim
+from sci_verifier_mcp.equations.smt import solve_smt_constraints as _smt_solve
+from sci_verifier_mcp.equations.solver import solve_symbolic_math as _sym_solve
 from sci_verifier_mcp.literature.bibliography_auditor import audit_bibliography as _bib_audit
 from sci_verifier_mcp.literature.citation_verifier import verify_citation as _cite_val
 from sci_verifier_mcp.literature.claim_alignment import verify_claim_against_paper as _claim_align
@@ -136,6 +138,61 @@ def verify_simulation_invariants(
     """Audit numerical simulation outputs for conservation laws, normalization, PSD/unitarity, or convergence."""
     res = _sim_invariants(data=data, checks=checks, tolerance=tolerance)
     return _recorded("verify_simulation_invariants", {"checks": checks, "tolerance": tolerance}, res)
+
+
+@mcp.tool()
+def solve_symbolic_math(
+    task: str,
+    expression: str | list[str],
+    variables: list[str] | None = None,
+    domain: str = "complex",
+    assumptions: dict[str, Any] | None = None,
+    order: int | None = None,
+    point: float | str = 0,
+    timeout_seconds: float = 10.0,
+) -> dict[str, Any]:
+    """Solve algebraic equations/systems, ODEs, integrals, derivatives, or series safely with SymPy.
+
+    Args:
+        task: 'solve', 'system', 'ode', 'integrate', 'differentiate', or 'series'.
+        expression: Equation ('LHS = RHS'), expression, or list of equations for systems.
+        variables: Target variable(s) (for ODEs: [indep_var, dep_var], e.g. ['x', 'y']).
+        domain: 'complex' (default) or 'real' for single-variable solveset.
+        assumptions: Optional variable assumptions dict.
+        order: Derivative order (default 1) or series truncation order (default 6).
+        point: Series expansion point (default 0).
+        timeout_seconds: Wall-clock timeout in seconds.
+    """
+    res = _sym_solve(
+        task=task,
+        expression=expression,
+        variables=variables,
+        domain=domain,
+        assumptions=assumptions,
+        order=order,
+        point=point,
+        timeout_seconds=timeout_seconds,
+    )
+    return _recorded("solve_symbolic_math", {"task": task, "expression": expression}, res)
+
+
+@mcp.tool()
+def solve_smt_constraints(
+    constraints: list[dict[str, Any]] | dict[str, Any],
+    variables: dict[str, str],
+    objective: dict[str, Any] | None = None,
+    timeout_ms: int = 5000,
+) -> dict[str, Any]:
+    """Find a satisfying assignment (or optimize an objective) for structured SMT constraints using Z3.
+
+    Args:
+        constraints: Structured constraint dict or list of constraint dicts.
+        variables: Variable declarations mapping names to 'real', 'int', or 'bool'.
+        objective: Optional optimization dict {'sense': 'minimize'|'maximize', 'expr': '...'}.
+        timeout_ms: Z3 solver timeout in milliseconds.
+    """
+    res = _smt_solve(constraints=constraints, variables=variables, objective=objective, timeout_ms=timeout_ms)
+    return _recorded("solve_smt_constraints", {"variables": variables, "objective": objective}, res)
 
 
 # ============================================================================

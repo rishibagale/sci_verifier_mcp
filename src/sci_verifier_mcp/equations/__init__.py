@@ -5,12 +5,15 @@ from sci_verifier_mcp.equations.differential import verify_ode_pde_solution
 from sci_verifier_mcp.equations.dimensional import check_dimensional_analysis
 from sci_verifier_mcp.equations.equivalence import check_equation_equivalence
 from sci_verifier_mcp.equations.invariants import verify_simulation_invariants
-from sci_verifier_mcp.equations.smt import check_smt_claim
+from sci_verifier_mcp.equations.smt import check_smt_claim, solve_smt_constraints
+from sci_verifier_mcp.equations.solver import solve_symbolic_math
 
 __all__ = [
     "check_equation_equivalence",
     "check_dimensional_analysis",
     "check_smt_claim",
+    "solve_smt_constraints",
+    "solve_symbolic_math",
     "verify_ode_pde_solution",
     "check_limiting_cases",
     "verify_simulation_invariants",

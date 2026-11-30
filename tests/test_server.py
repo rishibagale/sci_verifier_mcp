@@ -8,7 +8,7 @@ def test_fastmcp_server_initialization():
 
 
 def test_all_registered_tools():
-    # Verify that all 21 tools are registered in FastMCP
+    # Verify that all 23 tools are registered in FastMCP
     registered_tools = mcp._tool_manager.list_tools()
     tool_names = {t.name for t in registered_tools}
 
@@ -16,6 +16,8 @@ def test_all_registered_tools():
         "check_equation_equivalence",
         "check_dimensional_analysis",
         "check_smt_claim",
+        "solve_smt_constraints",
+        "solve_symbolic_math",
         "verify_ode_pde_solution",
         "check_limiting_cases",
         "verify_simulation_invariants",
@@ -37,7 +39,7 @@ def test_all_registered_tools():
     }
 
     assert expected_tools.issubset(tool_names), f"Missing tools: {expected_tools - tool_names}"
-    assert len(tool_names) == 21
+    assert len(tool_names) == 23
 
 
 def test_prompt_registered():

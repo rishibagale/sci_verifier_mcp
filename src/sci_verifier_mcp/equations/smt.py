@@ -251,3 +251,121 @@ def check_smt_claim(
         summary="Unexpected solver outcome.",
         details={"result": str(check_result)}
     )
+
+
+def solve_smt_constraints(
+    constraints: list[dict[str, Any]] | dict[str, Any],
+    variables: dict[str, str],
+    objective: dict[str, Any] | None = None,
+    timeout_ms: int = 5000,
+) -> VerificationResult:
+    """Find a satisfying assignment (or optimize an objective) for structured SMT constraints using Z3."""
+    if not Z3_AVAILABLE or z3 is None:
+        return VerificationResult(
+            status=VerificationStatus.UNAVAILABLE,
+            summary="Z3 theorem prover is not installed on this system.",
+            details={"help": "Install z3-solver via: pip install z3-solver"},
+        )
+
+    z3_vars: dict[str, Any] = {}
+    for var_name, var_type in variables.items():
+        vtype = var_type.lower()
+        if vtype in ("real", "float"):
+            z3_vars[var_name] = z3.Real(var_name)
+        elif vtype in ("int", "integer"):
+            z3_vars[var_name] = z3.Int(var_name)
+        elif vtype in ("bool", "boolean"):
+            z3_vars[var_name] = z3.Bool(var_name)
+        else:
+            return VerificationResult(
+                status=VerificationStatus.ERROR,
+                summary=f"Unknown variable type '{var_type}' for variable '{var_name}'. Supported: real, int, bool.",
+                details={"variable": var_name, "type": var_type},
+            )
+
+    constraint_list = [constraints] if isinstance(constraints, dict) else list(constraints)
+    if not constraint_list:
+        return VerificationResult(
+            status=VerificationStatus.ERROR,
+            summary="At least one constraint must be provided.",
+            details={},
+        )
+
+    try:
+        z3_formulas = [build_z3_formula(c, z3_vars) for c in constraint_list]
+    except Exception as e:
+        return VerificationResult(
+            status=VerificationStatus.ERROR,
+            summary=f"Failed to build SMT constraints: {e}",
+            details={"error": str(e)},
+        )
+
+    solver: Any = z3.Optimize() if objective else z3.Solver()
+    solver.set("timeout", timeout_ms)
+    for f in z3_formulas:
+        solver.add(f)
+
+    obj_expr_z3 = None
+    if objective:
+        sense = str(objective.get("sense", "minimize")).strip().lower()
+        raw_obj = objective.get("expr")
+        if raw_obj is None:
+            return VerificationResult(
+                status=VerificationStatus.ERROR,
+                summary="Objective dictionary must include 'expr' and optional 'sense' ('minimize' or 'maximize').",
+                details={"objective": objective},
+            )
+        try:
+            obj_expr_z3 = parse_safe_expr_to_z3(str(raw_obj), z3_vars)
+            if sense == "minimize":
+                solver.minimize(obj_expr_z3)
+            elif sense == "maximize":
+                solver.maximize(obj_expr_z3)
+            else:
+                return VerificationResult(
+                    status=VerificationStatus.ERROR,
+                    summary=f"Unsupported optimization sense '{sense}'. Use 'minimize' or 'maximize'.",
+                    details={"objective": objective},
+                )
+        except Exception as e:
+            return VerificationResult(
+                status=VerificationStatus.ERROR,
+                summary=f"Failed to parse objective expression: {e}",
+                details={"error": str(e), "objective": objective},
+            )
+
+    check_result = solver.check()
+    if check_result == z3.sat:
+        model = solver.model()
+        assignment = {k: str(model.eval(v, model_completion=True)) for k, v in z3_vars.items()}
+        details: dict[str, Any] = {
+            "model": assignment,
+            "variables": variables,
+            "constraints_count": len(constraint_list),
+        }
+        if obj_expr_z3 is not None:
+            details["objective_value"] = str(model.eval(obj_expr_z3, model_completion=True))
+        return VerificationResult(
+            status=VerificationStatus.VERIFIED,
+            summary=f"Satisfying solution found: {assignment}",
+            details=details,
+        )
+    elif check_result == z3.unsat:
+        return VerificationResult(
+            status=VerificationStatus.FAILED,
+            summary="Constraints are unsatisfiable (no solution exists).",
+            details={"variables": variables, "constraints_count": len(constraint_list)},
+        )
+    else:
+        reason = solver.reason_unknown()
+        if "timeout" in reason.lower():
+            return VerificationResult(
+                status=VerificationStatus.TIMEOUT,
+                summary=f"SMT solver timed out after {timeout_ms}ms.",
+                details={"reason": reason},
+            )
+        return VerificationResult(
+            status=VerificationStatus.PARTIAL_MATCH,
+            summary=f"SMT solver returned unknown: {reason}",
+            details={"reason": reason},
+        )

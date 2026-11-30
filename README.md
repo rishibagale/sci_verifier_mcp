@@ -10,9 +10,11 @@ A modular Model Context Protocol (MCP) server for mathematicians, theoretical ph
   - `check_equation_equivalence`: Two-pronged verification via SymPy symbolic simplification and randomized numerical domain sampling with counterexample extraction.
   - `check_dimensional_analysis`: Multi-term dimensional consistency using Pint across SI, natural units ($\hbar = c = 1$), and materials units ($\text{eV}$, $\text{GPa}$, $\text{\AA}$, $\text{S/cm}$).
   - `check_smt_claim`: Proves or refutes inequalities, domain constraints, and logical implications via AST-safe Z3-Solver integration.
+  - `solve_symbolic_math`: Safe bounded SymPy solver for algebraic equations/systems, ODEs (`dsolve`), integrals, derivatives, and Taylor/Laurent series.
+  - `solve_smt_constraints`: Finds concrete satisfying models or optimizes objectives (`z3.Optimize`) subject to structured SMT constraints.
 - **Formal Proofs & Tensors**:
   - `verify_lean4_proof`: Sandboxed Lean 4 compiler diagnostics with strict rejection of placeholder cheats (`sorry`, `admit`) and unverified `axiom` assertions.
-  - `simplify_tensor_expr`: Cadabra2 plugin stub for QFT and General Relativity tensor algebra with graceful degradation.
+  - `simplify_tensor_expr`: Cadabra2 tensor algebra runner with pure-Python SymPy `tensor` canonicalization fallback when Cadabra2 is absent.
 - **Materials Science Verification**:
   - `validate_crystal_structure`: CIF and POSCAR parsing, minimum interatomic distance thresholding ($< 0.7\text{ \AA}$ indicates unphysical overlap), and space group symmetry analysis via `spglib`.
   - `check_stoichiometry_and_valence`: Validates chemical formulas for plausible oxidation state electroneutrality and checks mass/charge conservation for chemical reactions.

@@ -70,9 +70,18 @@ def verify_lean4_proof(
             details={"cheats_detected": cheats, "input_code": clean_code}
         )
 
-    # 2. Check if Lean 4 compiler or Lake is installed
-    lean_bin = shutil.which("lean")
-    lake_bin = shutil.which("lake")
+    # 2. Check if Lean 4 compiler or Lake is installed (PATH or ~/.elan/bin fallback)
+    elan_bin_dir = Path.home() / ".elan" / "bin"
+    lean_bin = shutil.which("lean") or (
+        str(elan_bin_dir / ("lean.exe" if (elan_bin_dir / "lean.exe").exists() else "lean"))
+        if (elan_bin_dir / "lean.exe").exists() or (elan_bin_dir / "lean").exists()
+        else None
+    )
+    lake_bin = shutil.which("lake") or (
+        str(elan_bin_dir / ("lake.exe" if (elan_bin_dir / "lake.exe").exists() else "lake"))
+        if (elan_bin_dir / "lake.exe").exists() or (elan_bin_dir / "lake").exists()
+        else None
+    )
 
     if not lean_bin and not lake_bin:
         return VerificationResult(

@@ -1,10 +1,11 @@
 # Multi-Agent Verification Protocol (OpenCode, Aider & Agent Frameworks)
 
-This repository provides the `sci-verifier` MCP server (21 tools) for formal and empirical scientific verification across Mathematics, Theoretical Physics, and Materials Science.
+This repository provides the `sci-verifier` MCP server (23 tools) for formal and empirical scientific verification and bounded solving across Mathematics, Theoretical Physics, and Materials Science.
 
 ## Core Directives for Autonomous Agents
-1. **Equations, ODEs & Simulations**:
+1. **Equations, ODEs, Solvers & Simulations**:
    - Verify algebraic steps via `check_equation_equivalence`, differential ansatzes + boundary conditions via `verify_ode_pde_solution`, and asymptotic regimes via `check_limiting_cases`.
+   - Use `solve_symbolic_math` for safe bounded algebraic/ODE/calculus solving and `solve_smt_constraints` to find satisfying models or optimize objectives under constraints.
    - Audit numerical trajectories, probability norms, PSD/unitary matrices, and convergence orders via `verify_simulation_invariants`.
 2. **Dimensions & Units**: Always run `check_dimensional_analysis` before evaluating physical equations.
 3. **Materials Science**:

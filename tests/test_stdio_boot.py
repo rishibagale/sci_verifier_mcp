@@ -73,6 +73,8 @@ def test_server_stdio_handshake():
             "check_equation_equivalence",
             "check_dimensional_analysis",
             "check_smt_claim",
+            "solve_smt_constraints",
+            "solve_symbolic_math",
             "verify_ode_pde_solution",
             "check_limiting_cases",
             "verify_simulation_invariants",
@@ -93,7 +95,7 @@ def test_server_stdio_handshake():
             "export_audit_certificate",
         }
         assert expected.issubset(tool_names), f"Missing tools over stdio: {expected - tool_names}"
-        assert len(tools_list) == 21
+        assert len(tools_list) == 23
 
         # 4. Send prompts/list request
         prompts_req = {
