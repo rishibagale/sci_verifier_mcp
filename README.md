@@ -8,6 +8,7 @@ A modular Model Context Protocol (MCP) server for mathematicians, theoretical ph
 
 - **Mathematical & Symbolic Verification**:
   - `check_equation_equivalence`: Two-pronged verification via SymPy symbolic simplification and randomized numerical domain sampling with counterexample extraction.
+  - `audit_derivation_chain`: Multi-step derivation auditor that tracks algebraic transitions, sign errors, and implicit domain/singularity drift across steps.
   - `check_dimensional_analysis`: Multi-term dimensional consistency using Pint across SI, natural units ($\hbar = c = 1$), and materials units ($\text{eV}$, $\text{GPa}$, $\text{\AA}$, $\text{S/cm}$).
   - `check_smt_claim`: Proves or refutes inequalities, domain constraints, and logical implications via AST-safe Z3-Solver integration.
   - `solve_symbolic_math`: Safe bounded SymPy solver for algebraic equations/systems, ODEs (`dsolve`), integrals, derivatives, and Taylor/Laurent series.
@@ -17,10 +18,12 @@ A modular Model Context Protocol (MCP) server for mathematicians, theoretical ph
   - `simplify_tensor_expr`: Cadabra2 tensor algebra runner with pure-Python SymPy `tensor` canonicalization fallback when Cadabra2 is absent.
 - **Materials Science Verification**:
   - `validate_crystal_structure`: CIF and POSCAR parsing, minimum interatomic distance thresholding ($< 0.7\text{ \AA}$ indicates unphysical overlap), and space group symmetry analysis via `spglib`.
+  - `audit_crystal_chemistry_and_synthesis`: Local coordination chemistry (`MinimumDistanceNN`), Wyckoff site simplicity, simulated powder XRD peak matching, and precursor reaction balance.
   - `check_stoichiometry_and_valence`: Validates chemical formulas for plausible oxidation state electroneutrality and checks mass/charge conservation for chemical reactions.
   - `verify_material_properties`: Queries Materials Project API (`MP_API_KEY`) to cross-check band gap, formation energy, stability, and energy above hull.
   - `check_novel_structure_prior_art`: Federated OPTIMADE search across Materials Project, Crystallography Open Database (COD), and AFLOW to test novelty claims.
-- **Literature & Citation Auditing**:
+- **Statistical Rigor, ML Reproducibility & Literature Auditing**:
+  - `audit_statistical_and_ml_claims`: Checks $p$-values vs. test statistics, GRIM granularity, Benjamini–Hochberg FDR, confusion-matrix metrics, train/test ID overlap, and AST preprocessing data leakage.
   - `verify_citation`: Cross-validates DOIs and arXiv IDs against Crossref and arXiv to eliminate hallucinated papers.
   - `audit_bibliography`: Concurrently audits BibTeX strings or citation lists with bounded rate limiting.
   - `find_similar_papers`: Multi-database similarity search across Semantic Scholar, OpenAlex, arXiv (including `cond-mat.mtrl-sci`), and INSPIRE-HEP.

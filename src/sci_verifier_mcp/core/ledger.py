@@ -99,6 +99,76 @@ class AuditLedger:
 
 audit_ledger = AuditLedger()
 
+FORMAL_DEDUCTIVE_TOOLS = {
+    "verify_lean4_proof",
+    "check_smt_claim",
+    "solve_smt_constraints",
+}
+
+SYMBOLIC_ANALYTICAL_TOOLS = {
+    "check_equation_equivalence",
+    "audit_derivation_chain",
+    "check_dimensional_analysis",
+    "verify_ode_pde_solution",
+    "check_limiting_cases",
+    "solve_symbolic_math",
+    "simplify_tensor_expr",
+    "check_stoichiometry_and_valence",
+}
+
+
+def _compute_epistemic_trust(entries: list[dict[str, Any]], counts: dict[str, int]) -> dict[str, Any]:
+    """Stratify recorded checks into Formal, Symbolic, and Empirical tiers and surface blind spots."""
+    tiers: dict[str, dict[str, int]] = {
+        "formal_deductive": {"verified": 0, "failed": 0, "other": 0},
+        "symbolic_analytical": {"verified": 0, "failed": 0, "other": 0},
+        "empirical_proxy": {"verified": 0, "failed": 0, "other": 0},
+    }
+    blind_spots: list[dict[str, str]] = []
+
+    for e in entries:
+        tool = str(e.get("tool", ""))
+        status = str(e.get("status", ""))
+        if tool in FORMAL_DEDUCTIVE_TOOLS:
+            tier_key = "formal_deductive"
+        elif tool in SYMBOLIC_ANALYTICAL_TOOLS:
+            tier_key = "symbolic_analytical"
+        else:
+            tier_key = "empirical_proxy"
+
+        if status == "verified":
+            tiers[tier_key]["verified"] += 1
+        elif status == "failed":
+            tiers[tier_key]["failed"] += 1
+        else:
+            tiers[tier_key]["other"] += 1
+
+        if status in ("unavailable", "timeout", "error", "failed"):
+            blind_spots.append({
+                "tool": tool,
+                "status": status,
+                "reason": str(e.get("summary", ""))[:180],
+            })
+
+    if counts["total"] == 0:
+        posture = "empty"
+    elif counts["failed"] > 0:
+        posture = "compromised_failures"
+    elif counts["unavailable"] > 0 or counts["error"] > 0:
+        posture = "incomplete_blind_spots"
+    elif tiers["formal_deductive"]["verified"] > 0:
+        posture = "high_formal"
+    elif tiers["symbolic_analytical"]["verified"] > 0:
+        posture = "strong_analytical"
+    else:
+        posture = "empirical_only"
+
+    return {
+        "trust_posture": posture,
+        "tier_breakdown": tiers,
+        "blind_spots": blind_spots,
+    }
+
 
 def export_audit_certificate(
     title: str = "SciVerifier Audit Report",
@@ -126,6 +196,7 @@ def export_audit_certificate(
         "error": sum(1 for e in entries if e["status"] in ("error", "timeout")),
     }
     all_sources = list(dict.fromkeys(src for e in entries for src in e.get("sources", [])))
+    epistemic_trust = _compute_epistemic_trust(entries, counts)
 
     if fmt == "json":
         certificate_body = json.dumps(
@@ -133,6 +204,7 @@ def export_audit_certificate(
                 "title": title,
                 "generated_at": datetime.now(UTC).isoformat(),
                 "summary_counts": counts,
+                "epistemic_trust": epistemic_trust,
                 "entries": entries,
                 "sources": all_sources,
             },
@@ -142,6 +214,7 @@ def export_audit_certificate(
         lines = [
             f"# {title}",
             f"- **Generated (UTC)**: {datetime.now(UTC).isoformat()}",
+            f"- **Epistemic Trust Posture**: `{epistemic_trust['trust_posture']}`",
             (
                 f"- **Checks Recorded**: {counts['total']} "
                 f"({counts['verified']} verified, {counts['failed']} failed, "
@@ -155,6 +228,11 @@ def export_audit_certificate(
         for idx, e in enumerate(entries, start=1):
             safe_summary = str(e["summary"]).replace("|", "\\|").replace("\n", " ")
             lines.append(f"| {idx} | `{e['tool']}` | `{e['status']}` | {safe_summary} |")
+        if epistemic_trust["blind_spots"]:
+            lines.append("")
+            lines.append("## Blind Spots & Unverified Gates")
+            for b in epistemic_trust["blind_spots"]:
+                lines.append(f"- `{b['tool']}` (`{b['status']}`): {b['reason']}")
         if all_sources:
             lines.append("")
             lines.append("## Provenance Sources")
@@ -167,10 +245,11 @@ def export_audit_certificate(
 
     return VerificationResult(
         status=VerificationStatus.VERIFIED if counts["failed"] == 0 else VerificationStatus.PARTIAL_MATCH,
-        summary=f"Exported {fmt} verification certificate covering {counts['total']} check(s).",
+        summary=f"Exported {fmt} verification certificate covering {counts['total']} check(s) (posture: {epistemic_trust['trust_posture']}).",
         details={
             "format": fmt,
             "summary_counts": counts,
+            "epistemic_trust": epistemic_trust,
             "certificate": certificate_body,
             "entries": entries,
         },

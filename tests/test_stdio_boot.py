@@ -71,6 +71,7 @@ def test_server_stdio_handshake():
 
         expected = {
             "check_equation_equivalence",
+            "audit_derivation_chain",
             "check_dimensional_analysis",
             "check_smt_claim",
             "solve_smt_constraints",
@@ -82,11 +83,13 @@ def test_server_stdio_handshake():
             "search_lean_premises",
             "simplify_tensor_expr",
             "validate_crystal_structure",
+            "audit_crystal_chemistry_and_synthesis",
             "check_stoichiometry_and_valence",
             "verify_material_properties",
             "check_novel_structure_prior_art",
             "check_elastic_and_phonon_stability",
             "relax_and_score_mlip",
+            "audit_statistical_and_ml_claims",
             "verify_citation",
             "audit_bibliography",
             "find_similar_papers",
@@ -95,7 +98,7 @@ def test_server_stdio_handshake():
             "export_audit_certificate",
         }
         assert expected.issubset(tool_names), f"Missing tools over stdio: {expected - tool_names}"
-        assert len(tools_list) == 23
+        assert len(tools_list) == 26
 
         # 4. Send prompts/list request
         prompts_req = {

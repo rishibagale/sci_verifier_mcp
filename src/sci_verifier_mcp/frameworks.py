@@ -5,6 +5,7 @@ from typing import Any
 
 from sci_verifier_mcp.core.ledger import export_audit_certificate
 from sci_verifier_mcp.equations.asymptotics import check_limiting_cases
+from sci_verifier_mcp.equations.derivation import audit_derivation_chain
 from sci_verifier_mcp.equations.differential import verify_ode_pde_solution
 from sci_verifier_mcp.equations.dimensional import check_dimensional_analysis
 from sci_verifier_mcp.equations.equivalence import check_equation_equivalence
@@ -22,15 +23,18 @@ from sci_verifier_mcp.materials.properties import verify_material_properties
 from sci_verifier_mcp.materials.stability import check_elastic_and_phonon_stability
 from sci_verifier_mcp.materials.stoichiometry import check_stoichiometry_and_valence
 from sci_verifier_mcp.materials.structure import validate_crystal_structure
+from sci_verifier_mcp.materials.synthesis import audit_crystal_chemistry_and_synthesis
 from sci_verifier_mcp.proofs.lean_runner import verify_lean4_proof
 from sci_verifier_mcp.proofs.premise_search import search_lean_premises
 from sci_verifier_mcp.proofs.tensor_simplifier import simplify_tensor_expr
+from sci_verifier_mcp.statistics.auditor import audit_statistical_and_ml_claims
 
 
 def get_all_tools() -> dict[str, Callable[..., dict[str, Any]]]:
-    """Return dictionary of all 23 verification and solver tools returning standardized dict responses."""
+    """Return dictionary of all 26 verification and solver tools returning standardized dict responses."""
     return {
         "check_equation_equivalence": lambda **kwargs: check_equation_equivalence(**kwargs).to_dict(),
+        "audit_derivation_chain": lambda **kwargs: audit_derivation_chain(**kwargs).to_dict(),
         "check_dimensional_analysis": lambda **kwargs: check_dimensional_analysis(**kwargs).to_dict(),
         "check_smt_claim": lambda **kwargs: check_smt_claim(**kwargs).to_dict(),
         "solve_smt_constraints": lambda **kwargs: solve_smt_constraints(**kwargs).to_dict(),
@@ -42,6 +46,7 @@ def get_all_tools() -> dict[str, Callable[..., dict[str, Any]]]:
         "search_lean_premises": lambda **kwargs: search_lean_premises(**kwargs).to_dict(),
         "simplify_tensor_expr": lambda **kwargs: simplify_tensor_expr(**kwargs).to_dict(),
         "validate_crystal_structure": lambda **kwargs: validate_crystal_structure(**kwargs).to_dict(),
+        "audit_crystal_chemistry_and_synthesis": lambda **kwargs: audit_crystal_chemistry_and_synthesis(**kwargs).to_dict(),
         "check_stoichiometry_and_valence": lambda **kwargs: check_stoichiometry_and_valence(**kwargs).to_dict(),
         "verify_material_properties": lambda **kwargs: verify_material_properties(**kwargs).to_dict(),
         "check_novel_structure_prior_art": lambda **kwargs: check_novel_structure_prior_art(**kwargs).to_dict(),
@@ -52,6 +57,7 @@ def get_all_tools() -> dict[str, Callable[..., dict[str, Any]]]:
         "find_similar_papers": lambda **kwargs: find_similar_papers(**kwargs).to_dict(),
         "verify_claim_against_paper": lambda **kwargs: verify_claim_against_paper(**kwargs).to_dict(),
         "track_recent_discoveries": lambda **kwargs: track_recent_discoveries(**kwargs).to_dict(),
+        "audit_statistical_and_ml_claims": lambda **kwargs: audit_statistical_and_ml_claims(**kwargs).to_dict(),
         "export_audit_certificate": lambda **kwargs: export_audit_certificate(**kwargs).to_dict(),
     }
 

@@ -1,4 +1,4 @@
-"""FastMCP server entrypoint registering all 23 scientific verification and solver tools, prompts, and transports."""
+"""FastMCP server entrypoint registering all 26 scientific verification and solver tools, prompts, and transports."""
 
 import argparse
 import inspect
@@ -19,6 +19,7 @@ except (ImportError, ModuleNotFoundError):
 from sci_verifier_mcp.core.ledger import audit_ledger
 from sci_verifier_mcp.core.ledger import export_audit_certificate as _export_cert
 from sci_verifier_mcp.equations.asymptotics import check_limiting_cases as _lim_cases
+from sci_verifier_mcp.equations.derivation import audit_derivation_chain as _deriv_chain
 from sci_verifier_mcp.equations.differential import verify_ode_pde_solution as _ode_pde
 from sci_verifier_mcp.equations.dimensional import check_dimensional_analysis as _dim_analysis
 from sci_verifier_mcp.equations.equivalence import check_equation_equivalence as _eq_equiv
@@ -37,9 +38,11 @@ from sci_verifier_mcp.materials.properties import verify_material_properties as 
 from sci_verifier_mcp.materials.stability import check_elastic_and_phonon_stability as _mat_stab
 from sci_verifier_mcp.materials.stoichiometry import check_stoichiometry_and_valence as _stoich_val
 from sci_verifier_mcp.materials.structure import validate_crystal_structure as _cryst_val
+from sci_verifier_mcp.materials.synthesis import audit_crystal_chemistry_and_synthesis as _cryst_synth
 from sci_verifier_mcp.proofs.lean_runner import verify_lean4_proof as _lean_proof
 from sci_verifier_mcp.proofs.premise_search import search_lean_premises as _lean_premises
 from sci_verifier_mcp.proofs.tensor_simplifier import simplify_tensor_expr as _tensor_simp
+from sci_verifier_mcp.statistics.auditor import audit_statistical_and_ml_claims as _stat_audit
 
 mcp = FastMCP("sci_verifier_mcp")
 
@@ -138,6 +141,24 @@ def verify_simulation_invariants(
     """Audit numerical simulation outputs for conservation laws, normalization, PSD/unitarity, or convergence."""
     res = _sim_invariants(data=data, checks=checks, tolerance=tolerance)
     return _recorded("verify_simulation_invariants", {"checks": checks, "tolerance": tolerance}, res)
+
+
+@mcp.tool()
+def audit_derivation_chain(
+    steps: list[dict[str, Any]],
+    assumptions: dict[str, Any] | None = None,
+    format: str = "latex",
+) -> dict[str, Any]:
+    """Audit a multi-step mathematical/physical derivation for algebraic drift, sign errors, and domain loss.
+
+    Args:
+        steps: Ordered list of step dicts with 'lhs', 'rhs', optional 'operation' ('simplify', 'identity',
+            'differentiate', 'integrate', 'substitute'), 'var', 'substitutions', and 'condition'.
+        assumptions: Optional variable assumptions dict.
+        format: 'latex' (default) or 'sympy'.
+    """
+    res = _deriv_chain(steps=steps, assumptions=assumptions, format=format)
+    return _recorded("audit_derivation_chain", {"steps_count": len(steps), "format": format}, res)
 
 
 @mcp.tool()
@@ -326,9 +347,56 @@ def relax_and_score_mlip(
     return _recorded("relax_and_score_mlip", {"format": format, "model": model, "fmax": fmax}, res)
 
 
+@mcp.tool()
+def audit_crystal_chemistry_and_synthesis(
+    structure_text: str | None = None,
+    format: str = "cif",
+    precursor_reaction: str | None = None,
+    claimed_xrd_peaks_two_theta: list[float] | None = None,
+    wavelength_angstrom: float = 1.5406,
+) -> dict[str, Any]:
+    """Audit crystal coordination chemistry, Wyckoff simplicity, simulated powder XRD, and precursor balance."""
+    res = _cryst_synth(
+        structure_text=structure_text,
+        format=format,
+        precursor_reaction=precursor_reaction,
+        claimed_xrd_peaks_two_theta=claimed_xrd_peaks_two_theta,
+        wavelength_angstrom=wavelength_angstrom,
+    )
+    return _recorded(
+        "audit_crystal_chemistry_and_synthesis",
+        {"has_structure": structure_text is not None, "precursor_reaction": precursor_reaction},
+        res,
+    )
+
+
 # ============================================================================
-# D. Citation Audit, Retraction Screening, Claim Alignment & Discovery Feeds
+# D. Statistical Rigor, ML Data-Leakage, Citation Audit & Provenance
 # ============================================================================
+
+@mcp.tool()
+def audit_statistical_and_ml_claims(
+    reported_stats: dict[str, Any] | None = None,
+    confusion_matrix: dict[str, int] | None = None,
+    claimed_metrics: dict[str, float] | None = None,
+    python_pipeline_code: str | None = None,
+    train_ids: list[str] | None = None,
+    test_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    """Audit statistical p-values/GRIM/FDR, confusion-matrix metrics, and ML pipeline AST for data leakage."""
+    res = _stat_audit(
+        reported_stats=reported_stats,
+        confusion_matrix=confusion_matrix,
+        claimed_metrics=claimed_metrics,
+        python_pipeline_code=python_pipeline_code,
+        train_ids=train_ids,
+        test_ids=test_ids,
+    )
+    return _recorded(
+        "audit_statistical_and_ml_claims",
+        {"has_stats": reported_stats is not None, "has_cm": confusion_matrix is not None, "has_code": python_pipeline_code is not None},
+        res,
+    )
 
 @mcp.tool()
 def verify_citation(
